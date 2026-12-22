@@ -13,7 +13,8 @@ def next_quarter(value):
 
 
 class Rooms:
-    def __init__(self, sessions):
+    def __init__(self, sessions, calendar):
+        self.calendar = calendar
         self.sessions = sessions
 
     async def create(self, user, data):
@@ -40,7 +41,8 @@ class Rooms:
     async def availability(self, room_id, day):
         room = await self.get(room_id)
         slots = []
-        if room.is_active and day.weekday() < 5:
+        working, _ = await self.calendar.check(day)
+        if room.is_active and working:
             start = datetime.combine(day, time.min, MSK)
             end = start + timedelta(days=1)
             async with self.sessions() as db:

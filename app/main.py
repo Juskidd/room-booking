@@ -1,6 +1,8 @@
+import os
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -10,17 +12,23 @@ from app.errors import Problem
 from app.routers import auth, bookings, rooms
 from app.services.auth import Auth
 from app.services.bookings import Bookings
+from app.services.calendar import Calendar
 from app.services.rooms import Rooms
 
 
 @asynccontextmanager
 async def lifespan(app):
     engine, sessions = create_sessions()
-    app.state.auth = Auth(sessions)
-    app.state.bookings = Bookings(sessions)
-    app.state.rooms = Rooms(sessions)
     try:
-        yield
+        async with httpx.AsyncClient(
+            base_url=os.getenv("CALENDAR_BASE_URL", "http://localhost:9000"),
+            timeout=httpx.Timeout(2.0, connect=1.0, read=1.5),
+        ) as client:
+            calendar = Calendar(client)
+            app.state.auth = Auth(sessions)
+            app.state.bookings = Bookings(sessions, calendar)
+            app.state.rooms = Rooms(sessions, calendar)
+            yield
     finally:
         await engine.dispose()
 

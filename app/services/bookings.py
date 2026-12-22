@@ -28,16 +28,19 @@ def check_time(data):
         raise Problem(
             "VALIDATION_ERROR", "Длительность от 15 минут до 8 часов", "ends_at"
         )
-    if start.weekday() >= 5:
-        raise Problem("NON_WORKING_DAY", "Выходной день", "starts_at")
 
 
 class Bookings:
-    def __init__(self, sessions):
+    def __init__(self, sessions, calendar):
+        self.calendar = calendar
         self.sessions = sessions
 
     async def create(self, uid, data, key):
         payload = data.model_dump(mode="json")
+        # Не держим блокировки PostgreSQL во время сетевого запроса.
+        working, stale = await self.calendar.check(
+            data.starts_at.astimezone(MSK).date()
+        )
         async with self.sessions.begin() as db:
             room = await lock_for_booking(db, uid, data.resource_id)
             saved = await db.get(BookingRequest, (uid, key))
@@ -53,6 +56,8 @@ class Bookings:
             if not room.is_active:
                 raise Problem("RESOURCE_INACTIVE", "Переговорная недоступна")
             check_time(data)
+            if not working:
+                raise Problem("NON_WORKING_DAY", "Выходной день", "starts_at")
             if await db.scalar(queries.occupied(room.id, data.starts_at, data.ends_at)):
                 raise Problem("SLOT_TAKEN", "Время занято")
             count = await db.scalar(
@@ -66,7 +71,9 @@ class Bookings:
             )
             if count >= 5:
                 raise Problem("BOOKING_LIMIT_REACHED", "Уже есть пять активных броней")
-            booking = Booking(user_id=uid, **data.model_dump())
+            booking = Booking(
+                user_id=uid, calendar_data_stale=stale, **data.model_dump()
+            )
             db.add(booking)
             try:
                 await db.flush()
