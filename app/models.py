@@ -50,6 +50,11 @@ class Booking(Base):
         CheckConstraint(
             "status IN ('pending', 'confirmed', 'cancelled')", name="valid_status"
         ),
+        Index(
+            "ix_no_show",
+            "starts_at",
+            postgresql_where=text("status = 'confirmed' AND checked_in_at IS NULL"),
+        ),
         Index("ix_user_start", "user_id", "starts_at"),
         Index("ix_resource_start", "resource_id", "starts_at"),
         Index(
@@ -69,6 +74,7 @@ class Booking(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     calendar_data_stale: Mapped[bool] = mapped_column(server_default="false")
 
 
