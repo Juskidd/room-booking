@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -68,3 +70,11 @@ class Booking(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     calendar_data_stale: Mapped[bool] = mapped_column(server_default="false")
+
+
+class BookingRequest(Base):
+    __tablename__ = "booking_requests"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    key: Mapped[UUID] = mapped_column(primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    result: Mapped[dict] = mapped_column(JSONB)
