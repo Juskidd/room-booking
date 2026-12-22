@@ -5,7 +5,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.db import create_sessions
 from app.errors import Problem
-from app.routers import auth
+from app.routers import auth, rooms
+from app.services.rooms import Rooms
 from app.services.auth import Auth
 
 
@@ -13,6 +14,7 @@ from app.services.auth import Auth
 async def lifespan(app):
     engine, sessions = create_sessions()
     app.state.auth = Auth(sessions)
+    app.state.rooms = Rooms(sessions)
     try:
         yield
     finally:
@@ -21,6 +23,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Бронирование переговорных", lifespan=lifespan)
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(rooms.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", operation_id="healthCheck")
