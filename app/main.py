@@ -1,12 +1,14 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import JSONResponse, Response
 
 from app.db import create_sessions
 from app.errors import Problem
@@ -41,7 +43,9 @@ async def lifespan(app):
         await engine.dispose()
 
 
-app = FastAPI(title="Бронирование переговорных", lifespan=lifespan)
+app = FastAPI(
+    title="Бронирование переговорных", lifespan=lifespan, docs_url=None, redoc_url=None
+)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(bookings.router, prefix="/api/v1")
 app.include_router(rooms.router, prefix="/api/v1")
@@ -91,3 +95,18 @@ async def invalid(request, exc):
         for e in exc.errors()
     ]
     return error("VALIDATION_ERROR", "Некорректные данные запроса", details)
+
+
+# Swagger показывает контракт с общими ошибками и примерами запросов.
+@app.get("/openapi.yaml", include_in_schema=False)
+def contract():
+    path = Path(__file__).resolve().parents[1] / "openapi.yaml"
+    schema = path.read_text(encoding="utf-8").replace(
+        "http://localhost:8000/api/v1", "/api/v1", 1
+    )
+    return Response(schema, media_type="application/yaml")
+
+
+@app.get("/docs", include_in_schema=False)
+def docs():
+    return get_swagger_ui_html(openapi_url="/openapi.yaml", title=app.title)
