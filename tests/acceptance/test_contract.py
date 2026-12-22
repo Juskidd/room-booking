@@ -70,7 +70,12 @@ async def test_create_booking_requires_idempotency_key(alice, booking_payload):
 
 
 async def test_client_supplied_id_is_ignored(alice, booking_payload):
-    payload = {**booking_payload, "id": 999999, "user_id": 999999, "status": "confirmed"}
+    payload = {
+        **booking_payload,
+        "id": 999999,
+        "user_id": 999999,
+        "status": "confirmed",
+    }
     response = await alice.post("/bookings", json=payload, headers=idem())
 
     assert response.status_code == 201, response.text
@@ -84,8 +89,15 @@ async def test_booking_response_has_no_extra_fields(alice, booking_payload):
     assert response.status_code == 201
 
     allowed = {
-        "id", "resource_id", "user_id", "starts_at", "ends_at",
-        "status", "comment", "created_at", "calendar_data_stale",
+        "id",
+        "resource_id",
+        "user_id",
+        "starts_at",
+        "ends_at",
+        "status",
+        "comment",
+        "created_at",
+        "calendar_data_stale",
     }
     extra = set(response.json()) - allowed
     assert not extra, (
@@ -212,9 +224,7 @@ async def test_missing_required_field_is_422(alice, resource):
 
 
 async def test_booking_on_missing_resource_is_404(alice):
-    response = await alice.post(
-        "/bookings", json=slot(99999999), headers=idem()
-    )
+    response = await alice.post("/bookings", json=slot(99999999), headers=idem())
     assert response.status_code == 404
     assert_error_shape(response.json(), "NOT_FOUND")
 
@@ -224,7 +234,7 @@ async def test_error_body_leaks_nothing(alice):
     response = await alice.get("/bookings/99999999")
     text = response.text.lower()
 
-    for leak in ("traceback", "sqlalchemy", "psycopg", "asyncpg", "select ", "file \""):
+    for leak in ("traceback", "sqlalchemy", "psycopg", "asyncpg", "select ", 'file "'):
         assert leak not in text, (
             f"В теле ошибки утечка внутренностей: {leak!r}. "
             "Клиент не должен видеть stack trace, SQL и имена таблиц."
