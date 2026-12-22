@@ -7,6 +7,9 @@ COPY --from=build /install /usr/local
 WORKDIR /srv
 RUN useradd --create-home booking
 COPY app app
+COPY migrations migrations
+COPY alembic.ini .
 COPY stub_calendar stub_calendar
 USER booking
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
