@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import AwareDatetime
 
 from app.routers.auth import CurrentUser
-from app.schemas import BookingInput, BookingView, Page
+from app.schemas import BookingInput, BookingView, CheckInRequest, CheckInResponse, Page
 
 router = APIRouter(prefix="/bookings")
 
@@ -53,3 +53,13 @@ async def confirm(booking_id: int, request: Request, user: CurrentUser) -> Booki
 @router.post("/{booking_id}/cancel", operation_id="cancelBooking")
 async def cancel(booking_id: int, request: Request, user: CurrentUser) -> BookingView:
     return await request.app.state.bookings.get(user.id, booking_id, "cancel")
+
+
+@router.post("/{booking_id}/check-in", operation_id="checkInBooking")
+async def check_in(
+    booking_id: int,
+    request: Request,
+    user: CurrentUser,
+    data: CheckInRequest | None = None,
+) -> CheckInResponse:
+    return await request.app.state.bookings.check_in(user.id, booking_id)

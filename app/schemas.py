@@ -51,6 +51,15 @@ class BookingView(BookingInput):
     calendar_data_stale: bool
 
 
+class CheckInRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CheckInResponse(BaseModel):
+    booking_id: int
+    checked_in_at: AwareDatetime
+
+
 class Pagination(BaseModel):
     total: int
     limit: int

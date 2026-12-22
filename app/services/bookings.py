@@ -8,6 +8,7 @@ from app.models import Booking, BookingRequest
 from app.repositories import queries
 from app.repositories.bookings import lock_for_booking
 from app.schemas import BookingView
+from app.services.check_in import register_arrival
 from app.services.cleanup import CONFIRM_TIMEOUT
 from app.services.rooms import MSK
 
@@ -103,6 +104,14 @@ class Bookings:
             return await queries.page(
                 db, queries.own(uid, room, state, start, end, order), limit, offset
             )
+
+    async def check_in(self, uid, booking_id):
+        async with self.sessions.begin() as db:
+            item = await db.get(Booking, booking_id, with_for_update=True)
+            if item is None:
+                raise Problem("NOT_FOUND", "Бронь не найдена")
+            register_arrival(item, uid, datetime.now(UTC))
+            return {"booking_id": item.id, "checked_in_at": item.checked_in_at}
 
     async def get(self, uid, booking_id, action=None):
         async with self.sessions.begin() as db:
