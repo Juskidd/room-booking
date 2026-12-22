@@ -1,9 +1,15 @@
-from datetime import datetime, timedelta, time, timezone
-from app.models import Resource
+from datetime import datetime, time, timedelta, timezone
+
 from app.errors import Problem
+from app.models import Resource
 from app.repositories import queries
 
 MSK = timezone(timedelta(hours=3))
+
+
+def next_quarter(value):
+    base = value.replace(minute=value.minute // 15 * 15, second=0, microsecond=0)
+    return base if base == value else base + timedelta(minutes=15)
 
 
 class Rooms:
@@ -39,11 +45,11 @@ class Rooms:
             end = start + timedelta(days=1)
             async with self.sessions() as db:
                 busy = await db.scalars(queries.occupied(room_id, start, end))
-                cursor = max(start, datetime.now(MSK))
+                cursor = max(start, next_quarter(datetime.now(MSK)))
                 for item in busy:
                     if item.starts_at - cursor >= timedelta(minutes=15):
-                        slots.append(dict(starts_at=cursor, ends_at=item.starts_at))
-                    cursor = max(cursor, item.ends_at)
+                        slots.append({"starts_at": cursor, "ends_at": item.starts_at})
+                    cursor = max(cursor, next_quarter(item.ends_at.astimezone(MSK)))
                 if end - cursor >= timedelta(minutes=15):
-                    slots.append(dict(starts_at=cursor, ends_at=end))
-        return dict(resource_id=room_id, date=day, slots=slots)
+                    slots.append({"starts_at": cursor, "ends_at": end})
+        return {"resource_id": room_id, "date": day, "slots": slots}

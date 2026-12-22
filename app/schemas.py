@@ -1,6 +1,7 @@
-from datetime import datetime, date
+from datetime import date, datetime
 from typing import Literal
-from pydantic import BaseModel, Field, AwareDatetime, ConfigDict
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 
 class Login(BaseModel):

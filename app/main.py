@@ -1,19 +1,23 @@
 from contextlib import asynccontextmanager
 from uuid import uuid4
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
 from app.db import create_sessions
 from app.errors import Problem
-from app.routers import auth, rooms
-from app.services.rooms import Rooms
+from app.routers import auth, bookings, rooms
 from app.services.auth import Auth
+from app.services.bookings import Bookings
+from app.services.rooms import Rooms
 
 
 @asynccontextmanager
 async def lifespan(app):
     engine, sessions = create_sessions()
     app.state.auth = Auth(sessions)
+    app.state.bookings = Bookings(sessions)
     app.state.rooms = Rooms(sessions)
     try:
         yield
@@ -23,6 +27,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Бронирование переговорных", lifespan=lifespan)
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(bookings.router, prefix="/api/v1")
 app.include_router(rooms.router, prefix="/api/v1")
 
 
@@ -59,14 +64,14 @@ def error(code, message, details):
 async def problem(request, exc):
     details = []
     if exc.field:
-        details.append(dict(field=exc.field, issue=exc.code, message=exc.message))
+        details.append({"field": exc.field, "issue": exc.code, "message": exc.message})
     return error(exc.code, exc.message, details)
 
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
     details = [
-        dict(field=str(e["loc"][-1]), issue=e["type"], message=e["msg"])
+        {"field": str(e["loc"][-1]), "issue": e["type"], "message": e["msg"]}
         for e in exc.errors()
     ]
     return error("VALIDATION_ERROR", "Некорректные данные запроса", details)

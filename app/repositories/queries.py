@@ -1,4 +1,5 @@
-from sqlalchemy import select, func
+from sqlalchemy import func, select
+
 from app.models import Booking, Resource
 
 
@@ -8,12 +9,15 @@ async def page(db, query, limit, offset):
         select(func.count()).select_from(query.order_by(None).subquery())
     )
     rows = await db.scalars(query.limit(limit).offset(offset))
-    return dict(
-        data=rows.all(),
-        pagination=dict(
-            total=total, limit=limit, offset=offset, has_more=offset + limit < total
-        ),
-    )
+    return {
+        "data": rows.all(),
+        "pagination": {
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + limit < total,
+        },
+    }
 
 
 def rooms(active):
