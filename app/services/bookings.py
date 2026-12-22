@@ -8,6 +8,7 @@ from app.models import Booking, BookingRequest
 from app.repositories import queries
 from app.repositories.bookings import lock_for_booking
 from app.schemas import BookingView
+from app.services.cleanup import CONFIRM_TIMEOUT
 from app.services.rooms import MSK
 
 
@@ -110,6 +111,11 @@ class Bookings:
                 raise Problem("NOT_FOUND", "Бронь не найдена")
             if item.user_id != uid:
                 raise Problem("FORBIDDEN", "Доступно только владельцу")
+            if (
+                action == "confirm"
+                and datetime.now(UTC) >= item.created_at + CONFIRM_TIMEOUT
+            ):
+                raise Problem("INVALID_TRANSITION", "Срок подтверждения истёк")
             if action:
                 if item.status == "cancelled" or (
                     action == "confirm" and item.status != "pending"

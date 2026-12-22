@@ -1,5 +1,6 @@
+import asyncio
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from uuid import uuid4
 
 import httpx
@@ -13,6 +14,7 @@ from app.routers import auth, bookings, rooms
 from app.services.auth import Auth
 from app.services.bookings import Bookings
 from app.services.calendar import Calendar
+from app.services.cleanup import cleanup_loop
 from app.services.rooms import Rooms
 
 
@@ -28,7 +30,13 @@ async def lifespan(app):
             app.state.auth = Auth(sessions)
             app.state.bookings = Bookings(sessions, calendar)
             app.state.rooms = Rooms(sessions, calendar)
-            yield
+            worker = asyncio.create_task(cleanup_loop(sessions))
+            try:
+                yield
+            finally:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
     finally:
         await engine.dispose()
 
